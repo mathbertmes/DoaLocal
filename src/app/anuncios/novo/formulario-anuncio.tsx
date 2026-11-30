@@ -101,9 +101,12 @@ export function FormularioAnuncio({ usuarioId, anuncio }: { usuarioId: string; a
     startTransition(() => acao(formData));
   }
 
+  // Copia os arquivos na hora: a FileList do input é "viva" e fica vazia
+  // quando o campo é limpo logo depois, antes de o React aplicar o estado.
   function adicionarFotos(lista: FileList | null) {
-    if (!lista) return;
-    setFotos((atuais) => [...atuais, ...Array.from(lista)].slice(0, FOTOS_MAXIMO - mantidas.length));
+    const novas = Array.from(lista ?? []);
+    if (!novas.length) return;
+    setFotos((atuais) => [...atuais, ...novas].slice(0, FOTOS_MAXIMO - mantidas.length));
   }
 
   const erros = estado.erros ?? {};

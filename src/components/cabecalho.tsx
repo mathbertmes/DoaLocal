@@ -10,7 +10,7 @@ import { ContadorNaoLidos } from "./contador-nao-lidos";
 export function Cabecalho() {
   return (
     <header className="border-b border-zinc-200 bg-white">
-      <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
+      <div className="max-w-5xl mx-auto px-4 min-h-14 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Link href="/" className="font-semibold text-emerald-700 text-lg">
           DoaLocal
         </Link>
@@ -27,7 +27,7 @@ async function MenuUsuario() {
   const naoLidos = usuario ? await contarChatsNaoLidos() : 0;
 
   return (
-    <nav className="flex items-center gap-3 text-sm">
+    <nav className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       {usuario ? (
         <>
           <Link
@@ -44,7 +44,9 @@ async function MenuUsuario() {
             Meus anúncios
           </Link>
           <Link href="/perfil" className="text-zinc-700 hover:text-emerald-700">
-            Olá, {usuario.nome.split(" ")[0]}
+            {/* TS04: em telas estreitas, "Perfil" ocupa menos espaço que a saudação. */}
+            <span className="sm:hidden">Perfil</span>
+            <span className="hidden sm:inline">Olá, {usuario.nome.split(" ")[0]}</span>
           </Link>
           <form action={sair}>
             <button type="submit" className="text-zinc-500 hover:text-zinc-900">

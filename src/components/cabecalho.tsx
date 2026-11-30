@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { obterUsuarioAtual } from "@/lib/supabase/usuario-atual";
+import { createClient } from "@/lib/supabase/server";
 import { sair } from "@/app/(auth)/actions";
 
 // O logotipo faz parte do shell estático; a área do usuário lê a sessão
@@ -22,6 +23,7 @@ export function Cabecalho() {
 
 async function MenuUsuario() {
   const usuario = await obterUsuarioAtual();
+  const naoLidos = usuario ? await contarChatsNaoLidos() : 0;
 
   return (
     <nav className="flex items-center gap-3 text-sm">
@@ -32,6 +34,17 @@ async function MenuUsuario() {
             className="rounded-md bg-emerald-700 px-3 py-1.5 font-medium text-white hover:bg-emerald-800"
           >
             Anunciar
+          </Link>
+          <Link href="/chats" className="flex items-center gap-1.5 text-zinc-700 hover:text-emerald-700">
+            Conversas
+            {naoLidos > 0 && (
+              <span
+                className="min-w-5 rounded-full bg-emerald-700 px-1.5 text-center text-xs font-medium leading-5 text-white"
+                aria-label={`${naoLidos} ${naoLidos === 1 ? "conversa" : "conversas"} com mensagens não lidas`}
+              >
+                {naoLidos}
+              </span>
+            )}
           </Link>
           <Link href="/perfil" className="text-zinc-700 hover:text-emerald-700">
             Olá, {usuario.nome.split(" ")[0]}
@@ -57,4 +70,13 @@ async function MenuUsuario() {
       )}
     </nav>
   );
+}
+
+// RF07 — quantidade de chats com mensagens não lidas (inclui novos
+// interesses nos anúncios do usuário, M09). Uma falha na contagem não
+// deve derrubar o cabeçalho.
+async function contarChatsNaoLidos(): Promise<number> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("contar_chats_nao_lidos");
+  return error ? 0 : Number(data ?? 0);
 }

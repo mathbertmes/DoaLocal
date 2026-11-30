@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { urlDaFoto } from "@/lib/fotos";
 import { rotuloCategoria } from "@/lib/mural";
+import { acaoDeInteresse, type AcaoInteresse } from "@/lib/chat";
+import { BotaoInteresse } from "./botao-interesse";
 import { GaleriaFotos } from "./galeria-fotos";
 
 export const metadata: Metadata = { title: "Anúncio | DoaLocal" };
@@ -43,10 +45,25 @@ async function DetalhesAnuncio({ params }: Pick<PageProps<"/anuncios/[id]">, "pa
   // em que o usuário tem chat; qualquer outro caso vira 404.
   const { data: anuncio } = await supabase
     .from("anuncios")
-    .select("titulo, descricao, categoria, bairro, cidade, fotos, status, publicado_em, perfis(nome)")
+    .select("doador_id, titulo, descricao, categoria, bairro, cidade, fotos, status, publicado_em, perfis(nome)")
     .eq("id", id)
     .maybeSingle();
   if (!anuncio) notFound();
+
+  // RN06: quem já manifestou interesse volta ao mesmo chat.
+  const { data: sessao } = await supabase.auth.getClaims();
+  const usuarioId = sessao?.claims?.sub ?? null;
+  let chatId: string | null = null;
+  if (usuarioId && usuarioId !== anuncio.doador_id) {
+    const { data: chat } = await supabase
+      .from("chats")
+      .select("id")
+      .eq("anuncio_id", id)
+      .eq("recebedor_id", usuarioId)
+      .maybeSingle();
+    chatId = chat?.id ?? null;
+  }
+  const acao = acaoDeInteresse({ usuarioId, doadorId: anuncio.doador_id, status: anuncio.status, chatId });
 
   // Sem tipos gerados do banco, o supabase-js tipa a junção como lista, mas
   // anuncios → perfis é muitos-para-um e retorna um único objeto.
@@ -83,10 +100,46 @@ async function DetalhesAnuncio({ params }: Pick<PageProps<"/anuncios/[id]">, "pa
             <dd className="font-medium">{publicadoEm}</dd>
           </div>
         </dl>
-        <p className="text-sm text-zinc-500">
-          O contato com o doador pelo chat será disponibilizado na próxima versão.
-        </p>
+        <Interesse acao={acao} anuncioId={id} />
       </div>
     </article>
   );
+}
+
+// RF06 — contato com o doador pelo chat interno.
+function Interesse({ acao, anuncioId }: { acao: AcaoInteresse; anuncioId: string }) {
+  switch (acao.tipo) {
+    case "manifestar":
+      return <BotaoInteresse anuncioId={anuncioId} />;
+    case "abrir-chat":
+      return (
+        <Link
+          href={`/chats/${acao.chatId}`}
+          className="flex h-10 items-center justify-center rounded-md border border-emerald-700 font-medium text-emerald-700 hover:bg-emerald-50"
+        >
+          Abrir conversa com o doador
+        </Link>
+      );
+    case "entrar":
+      return (
+        <Link
+          href={`/login?next=/anuncios/${anuncioId}`}
+          className="flex h-10 items-center justify-center rounded-md bg-emerald-700 font-medium text-white hover:bg-emerald-800"
+        >
+          Entre para manifestar interesse
+        </Link>
+      );
+    case "proprio":
+      return (
+        <p className="text-sm text-zinc-500">
+          Este anúncio é seu. Os interessados aparecem em{" "}
+          <Link href="/chats" className="font-medium text-emerald-700 hover:underline">
+            Conversas
+          </Link>
+          .
+        </p>
+      );
+    case "indisponivel":
+      return null;
+  }
 }

@@ -2,20 +2,18 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { retirarAnuncio } from "@/app/anuncios/actions";
+import { concluirDoacao, retirarAnuncio } from "@/app/anuncios/actions";
 
-// US07 — editar ou retirar um anúncio disponível. Retirar pede confirmação,
-// porque tira o anúncio do mural e encerra as conversas abertas.
+// US07 — editar ou retirar um anúncio disponível; US06 — marcar como doado.
+// Retirar e doar pedem confirmação, porque tiram o anúncio do mural e
+// encerram as conversas abertas.
 export function AcoesAnuncio({ anuncioId, titulo }: { anuncioId: string; titulo: string }) {
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState<string>();
 
-  function retirar() {
-    if (!confirm(`Retirar "${titulo}" do mural? As conversas abertas sobre ele serão encerradas.`)) return;
-    iniciar(async () => {
-      const resultado = await retirarAnuncio(anuncioId);
-      setErro(resultado.erro);
-    });
+  function executar(pergunta: string, acao: () => Promise<{ erro?: string }>) {
+    if (!confirm(pergunta)) return;
+    iniciar(async () => setErro((await acao()).erro));
   }
 
   return (
@@ -29,11 +27,27 @@ export function AcoesAnuncio({ anuncioId, titulo }: { anuncioId: string; titulo:
         </Link>
         <button
           type="button"
-          onClick={retirar}
+          disabled={pendente}
+          onClick={() =>
+            executar(`Marcar "${titulo}" como doado? Ele sai do mural e as conversas sobre ele são arquivadas.`, () =>
+              concluirDoacao(anuncioId),
+            )
+          }
+          className="rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+        >
+          Marcar como doado
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            executar(`Retirar "${titulo}" do mural? As conversas abertas sobre ele serão encerradas.`, () =>
+              retirarAnuncio(anuncioId),
+            )
+          }
           disabled={pendente}
           className="rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
         >
-          {pendente ? "Retirando..." : "Retirar"}
+          Retirar
         </button>
       </div>
       {erro && (

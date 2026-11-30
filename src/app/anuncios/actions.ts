@@ -131,6 +131,13 @@ export async function retirarAnuncio(anuncioId: string): Promise<{ erro?: string
   return alterarStatus(anuncioId, "CANCELADO");
 }
 
+// US06 / RF09 — marca o anúncio como DOADO: ele sai do mural (RN02) e o
+// gatilho arquivar_chats_do_anuncio encerra todas as conversas dele.
+export async function concluirDoacao(anuncioId: string): Promise<{ erro?: string }> {
+  if (!ehUuid(anuncioId)) return { erro: "Anúncio inválido." };
+  return alterarStatus(anuncioId, "DOADO");
+}
+
 async function alterarStatus(
   anuncioId: string,
   status: "CANCELADO" | "DOADO",

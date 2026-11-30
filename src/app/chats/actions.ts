@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { ehUuid } from "@/lib/chat";
+import { ehUuid, validarMensagem } from "@/lib/chat";
 
 export type EstadoInteresse = { mensagem?: string };
 
@@ -52,4 +52,34 @@ export async function marcarComoLido(chatId: string) {
     .eq("lida", false);
 
   if (!error && count) refresh();
+}
+
+export type EstadoMensagem = { erro?: string; enviadaEm?: number };
+
+// RF08 — envia uma mensagem de texto (M10). O RLS garante que só os dois
+// participantes enviam, e só enquanto o chat estiver ATIVO.
+export async function enviarMensagem(
+  chatId: string,
+  _estado: EstadoMensagem,
+  formData: FormData,
+): Promise<EstadoMensagem> {
+  if (!ehUuid(chatId)) return { erro: "Conversa inválida." };
+
+  const validacao = validarMensagem(String(formData.get("conteudo") ?? ""));
+  if ("erro" in validacao) return { erro: validacao.erro };
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const usuarioId = data?.claims?.sub;
+  if (!usuarioId) redirect(`/login?next=/chats/${chatId}`);
+
+  const { error } = await supabase
+    .from("mensagens")
+    .insert({ chat_id: chatId, remetente_id: usuarioId, conteudo: validacao.conteudo });
+  if (error) {
+    return { erro: "Não foi possível enviar. A conversa pode ter sido encerrada." };
+  }
+
+  refresh();
+  return { enviadaEm: Date.now() };
 }

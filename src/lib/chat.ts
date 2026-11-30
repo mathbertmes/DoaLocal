@@ -41,3 +41,15 @@ export function outroParticipante(chat: Participantes, usuarioId: string) {
   const outro = souDoador ? chat.recebedor : chat.doador;
   return { nome: outro?.nome ?? "Usuário", souDoador };
 }
+
+// RF08 / M10 — mensagens são só texto, de 1 a 1000 caracteres.
+export const LIMITE_MENSAGEM = 1000;
+
+export function validarMensagem(texto: string): { conteudo: string } | { erro: string } {
+  const conteudo = texto.trim();
+  if (!conteudo) return { erro: "Escreva uma mensagem." };
+  if (conteudo.length > LIMITE_MENSAGEM) {
+    return { erro: `A mensagem pode ter no máximo ${LIMITE_MENSAGEM} caracteres.` };
+  }
+  return { conteudo };
+}

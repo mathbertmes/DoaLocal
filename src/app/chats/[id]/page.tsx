@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ehUuid, outroParticipante } from "@/lib/chat";
 import { MarcarLido } from "./marcar-lido";
+import { FormularioMensagem } from "./formulario-mensagem";
 
 export const metadata: Metadata = { title: "Conversa | DoaLocal" };
 
@@ -58,7 +59,8 @@ async function Conversa({ params }: Pick<PageProps<"/chats/[id]">, "params">) {
       .from("mensagens")
       .select("id, remetente_id, conteudo, enviada_em")
       .eq("chat_id", id)
-      .order("enviada_em"),
+      .order("enviada_em")
+      .order("id"),
   ]);
   if (!dados) notFound();
 
@@ -99,7 +101,11 @@ async function Conversa({ params }: Pick<PageProps<"/chats/[id]">, "params">) {
         })}
       </ol>
 
-      <p className="text-center text-sm text-zinc-500">A troca de mensagens estará disponível em breve.</p>
+      {chat.status === "ATIVO" ? (
+        <FormularioMensagem chatId={chat.id} />
+      ) : (
+        <p className="text-center text-sm text-zinc-500">Conversa encerrada: o histórico fica disponível só para leitura.</p>
+      )}
     </div>
   );
 }

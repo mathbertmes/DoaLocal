@@ -2,7 +2,7 @@
 // Uso: npm run test:unidade
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acaoDeInteresse, ehUuid, outroParticipante } from "../../src/lib/chat.ts";
+import { acaoDeInteresse, ehUuid, outroParticipante, validarMensagem } from "../../src/lib/chat.ts";
 
 const ANA = "00000000-0000-0000-0000-00000000000a";
 const BRUNO = "00000000-0000-0000-0000-00000000000b";
@@ -40,4 +40,11 @@ test("mostra o outro participante e o papel do usuário no chat", () => {
 test("só aceita ids no formato UUID", () => {
   assert.equal(ehUuid(CHAT), true);
   assert.equal(ehUuid("1 or 1=1"), false);
+});
+
+test("RF08 / M10: mensagem tem de 1 a 1000 caracteres, sem espaços nas pontas", () => {
+  assert.deepEqual(validarMensagem("  Posso buscar amanhã?  "), { conteudo: "Posso buscar amanhã?" });
+  assert.ok("erro" in validarMensagem("   "));
+  assert.ok("conteudo" in validarMensagem("a".repeat(1000)));
+  assert.ok("erro" in validarMensagem("a".repeat(1001)));
 });

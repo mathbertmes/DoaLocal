@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ehUuid, outroParticipante } from "@/lib/chat";
 import { MarcarLido } from "./marcar-lido";
 import { FormularioMensagem } from "./formulario-mensagem";
+import { MensagensAoVivo, type Mensagem } from "./mensagens-ao-vivo";
 
 export const metadata: Metadata = { title: "Conversa | DoaLocal" };
 
@@ -32,8 +33,6 @@ type ChatDetalhe = {
   doador: { nome: string } | null;
   recebedor: { nome: string } | null;
 };
-
-const horario = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 // Histórico do chat entre doador e interessado. O RLS só devolve o chat e
 // as mensagens aos dois participantes; para qualquer outro usuário é 404.
@@ -82,24 +81,12 @@ async function Conversa({ params }: Pick<PageProps<"/chats/[id]">, "params">) {
         )}
       </div>
 
-      <ol className="flex flex-col gap-2">
-        {(mensagens ?? []).map((m) => {
-          const minha = m.remetente_id === usuarioId;
-          return (
-            <li
-              key={m.id}
-              className={`max-w-[80%] rounded-lg px-3 py-2 ${
-                minha ? "self-end bg-emerald-700 text-white" : "self-start border border-zinc-200 bg-white"
-              }`}
-            >
-              <p className="whitespace-pre-line">{m.conteudo}</p>
-              <p className={`text-xs ${minha ? "text-emerald-100" : "text-zinc-500"}`}>
-                {minha ? "Você" : nome} · {horario.format(new Date(m.enviada_em))}
-              </p>
-            </li>
-          );
-        })}
-      </ol>
+      <MensagensAoVivo
+        chatId={chat.id}
+        usuarioId={usuarioId}
+        nomeOutro={nome}
+        iniciais={(mensagens ?? []) as Mensagem[]}
+      />
 
       {chat.status === "ATIVO" ? (
         <FormularioMensagem chatId={chat.id} />

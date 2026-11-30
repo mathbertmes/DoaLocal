@@ -40,6 +40,9 @@ async function MenuUsuario() {
             Conversas
             <ContadorNaoLidos inicial={naoLidos} />
           </Link>
+          <Link href="/meus-anuncios" className="text-zinc-700 hover:text-emerald-700">
+            Meus anúncios
+          </Link>
           <Link href="/perfil" className="text-zinc-700 hover:text-emerald-700">
             Olá, {usuario.nome.split(" ")[0]}
           </Link>

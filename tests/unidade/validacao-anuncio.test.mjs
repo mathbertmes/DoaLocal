@@ -67,3 +67,10 @@ test("só aceita fotos da pasta do próprio doador", () => {
   assert.ok(!caminhosDeFotosValidos([`${USUARIO}/../outro/a.jpg`], USUARIO));
   assert.ok(!caminhosDeFotosValidos([], USUARIO));
 });
+
+test("US07: na edição, as fotos mantidas contam no limite de 1 a 5", () => {
+  assert.equal(validarFotos([], 2), undefined);
+  assert.equal(validarFotos([foto], 4), undefined);
+  assert.ok(validarFotos([foto, foto], 4));
+  assert.ok(validarFotos([], 0));
+});

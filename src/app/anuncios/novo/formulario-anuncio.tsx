@@ -1,9 +1,10 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useState, type FormEvent } from "react";
-import { publicarAnuncio, type EstadoAnuncio } from "../actions";
+import { editarAnuncio, publicarAnuncio, type EstadoAnuncio } from "../actions";
 import { Campo } from "@/components/campo";
 import { createClient } from "@/lib/supabase/client";
+import { urlDaFoto } from "@/lib/fotos";
 import {
   CATEGORIAS,
   FOTO_TIPOS,
@@ -26,7 +27,22 @@ function Erro({ id, texto }: { id: string; texto?: string }) {
   );
 }
 
-export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
+// Dados de um anúncio já publicado, para o modo de edição (US07).
+export type AnuncioEditavel = {
+  id: string;
+  titulo: string;
+  descricao: string;
+  categoria: string;
+  bairro: string;
+  cidade: string;
+  fotos: string[];
+};
+
+// RF03 (publicar) e RF11 (editar). Na edição, o formulário começa com os
+// dados do anúncio e as fotos publicadas, que podem ser removidas ou
+// complementadas com novas até o limite de 5.
+export function FormularioAnuncio({ usuarioId, anuncio }: { usuarioId: string; anuncio?: AnuncioEditavel }) {
+  const [mantidas, setMantidas] = useState<string[]>(anuncio?.fotos ?? []);
   const [fotos, setFotos] = useState<File[]>([]);
   const previas = useMemo(() => fotos.map((f) => URL.createObjectURL(f)), [fotos]);
   useEffect(() => () => previas.forEach((url) => URL.revokeObjectURL(url)), [previas]);
@@ -44,7 +60,7 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
         cidade: String(formData.get("cidade") ?? ""),
       };
       const erros = validarAnuncio(dados);
-      const erroFotos = validarFotos(fotos);
+      const erroFotos = validarFotos(fotos, mantidas.length);
       if (erroFotos) erros.fotos = erroFotos;
       if (Object.keys(erros).length > 0) return { erros };
 
@@ -64,10 +80,13 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
       }
 
       formData.delete("arquivos");
-      caminhos.forEach((c) => formData.append("fotos", c));
-      const resultado = await publicarAnuncio(anterior, formData);
+      [...mantidas, ...caminhos].forEach((c) => formData.append("fotos", c));
+      const resultado = anuncio
+        ? await editarAnuncio(anuncio.id, anterior, formData)
+        : await publicarAnuncio(anterior, formData);
 
-      // Só chega aqui se a publicação falhou (no sucesso há redirecionamento).
+      // Só chega aqui se a gravação falhou (no sucesso há redirecionamento);
+      // apaga apenas as fotos enviadas agora.
       await supabase.storage.from(BUCKET).remove(caminhos);
       return resultado;
     },
@@ -84,14 +103,21 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
 
   function adicionarFotos(lista: FileList | null) {
     if (!lista) return;
-    setFotos((atuais) => [...atuais, ...Array.from(lista)].slice(0, FOTOS_MAXIMO));
+    setFotos((atuais) => [...atuais, ...Array.from(lista)].slice(0, FOTOS_MAXIMO - mantidas.length));
   }
 
   const erros = estado.erros ?? {};
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-4" noValidate>
-      <Campo rotulo="Título" name="titulo" maxLength={100} required erro={erros.titulo} />
+      <Campo
+        rotulo="Título"
+        name="titulo"
+        maxLength={100}
+        required
+        defaultValue={anuncio?.titulo}
+        erro={erros.titulo}
+      />
 
       <div className="flex flex-col gap-1">
         <label htmlFor="descricao" className="text-sm font-medium text-zinc-700">
@@ -103,6 +129,7 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
           rows={4}
           maxLength={2000}
           required
+          defaultValue={anuncio?.descricao}
           placeholder="Estado de conservação, medidas, detalhes para a retirada..."
           aria-invalid={erros.descricao ? true : undefined}
           aria-describedby={erros.descricao ? "descricao-erro" : undefined}
@@ -119,7 +146,7 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
           id="categoria"
           name="categoria"
           required
-          defaultValue=""
+          defaultValue={anuncio?.categoria ?? ""}
           aria-invalid={erros.categoria ? true : undefined}
           aria-describedby={erros.categoria ? "categoria-erro" : undefined}
           className={`${classeCampo} h-10`}
@@ -137,17 +164,31 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="Bairro" name="bairro" maxLength={80} required erro={erros.bairro} />
-        <Campo rotulo="Cidade" name="cidade" maxLength={80} required erro={erros.cidade} />
+        <Campo rotulo="Bairro" name="bairro" maxLength={80} required defaultValue={anuncio?.bairro} erro={erros.bairro} />
+        <Campo rotulo="Cidade" name="cidade" maxLength={80} required defaultValue={anuncio?.cidade} erro={erros.cidade} />
       </div>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-zinc-700">
-          Fotos ({fotos.length}/{FOTOS_MAXIMO}) — JPG, PNG ou WebP, até 5 MB cada
+          Fotos ({mantidas.length + fotos.length}/{FOTOS_MAXIMO}) — JPG, PNG ou WebP, até 5 MB cada
         </legend>
 
-        {fotos.length > 0 && (
+        {mantidas.length + fotos.length > 0 && (
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {mantidas.map((caminho, i) => (
+              <li key={caminho} className="relative aspect-square overflow-hidden rounded-md border border-zinc-200 bg-zinc-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={urlDaFoto(caminho)} alt={`Foto publicada ${i + 1}`} className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setMantidas((atuais) => atuais.filter((c) => c !== caminho))}
+                  className="absolute right-1 top-1 rounded bg-white/90 px-1.5 text-xs font-medium text-zinc-700 hover:bg-white"
+                  aria-label={`Remover foto publicada ${i + 1}`}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
             {fotos.map((foto, i) => (
               <li key={previas[i]} className="relative aspect-square overflow-hidden rounded-md border border-zinc-200 bg-zinc-100">
                 {/* Prévia local (blob:) antes do envio; não passa pelo otimizador de imagens. */}
@@ -166,7 +207,7 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
           </ul>
         )}
 
-        {fotos.length < FOTOS_MAXIMO && (
+        {mantidas.length + fotos.length < FOTOS_MAXIMO && (
           <label className="flex h-20 cursor-pointer items-center justify-center rounded-md border border-dashed border-zinc-300 bg-white text-sm text-zinc-600 hover:border-emerald-600 hover:text-emerald-700">
             Adicionar fotos
             <input
@@ -197,7 +238,7 @@ export function FormularioAnuncio({ usuarioId }: { usuarioId: string }) {
         disabled={enviando}
         className="h-10 rounded-md bg-emerald-700 font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
       >
-        {enviando ? "Publicando..." : "Publicar anúncio"}
+        {anuncio ? (enviando ? "Salvando..." : "Salvar alterações") : enviando ? "Publicando..." : "Publicar anúncio"}
       </button>
     </form>
   );

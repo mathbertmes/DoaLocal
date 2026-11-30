@@ -57,9 +57,11 @@ export function validarAnuncio(dados: DadosAnuncio): ErrosAnuncio {
 }
 
 // Recebe só o tipo e o tamanho, para funcionar tanto com File (navegador)
-// quanto com objetos simples nos testes.
-export function validarFotos(fotos: { type: string; size: number }[]): string | undefined {
-  if (fotos.length < FOTOS_MINIMO || fotos.length > FOTOS_MAXIMO) {
+// quanto com objetos simples nos testes. Na edição (US07), "mantidas" é a
+// quantidade de fotos já publicadas que continuam no anúncio.
+export function validarFotos(fotos: { type: string; size: number }[], mantidas = 0): string | undefined {
+  const total = fotos.length + mantidas;
+  if (total < FOTOS_MINIMO || total > FOTOS_MAXIMO) {
     return `Envie de ${FOTOS_MINIMO} a ${FOTOS_MAXIMO} fotos.`;
   }
   if (fotos.some((f) => !FOTO_TIPOS.includes(f.type))) {

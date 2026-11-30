@@ -136,6 +136,10 @@ function Interesse({ acao, anuncioId }: { acao: AcaoInteresse; anuncioId: string
           <Link href="/chats" className="font-medium text-emerald-700 hover:underline">
             Conversas
           </Link>
+          , e você pode editá-lo ou retirá-lo em{" "}
+          <Link href="/meus-anuncios" className="font-medium text-emerald-700 hover:underline">
+            Meus anúncios
+          </Link>
           .
         </p>
       );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { obterUsuarioAtual } from "@/lib/supabase/usuario-atual";
 import { createClient } from "@/lib/supabase/server";
 import { sair } from "@/app/(auth)/actions";
+import { ContadorNaoLidos } from "./contador-nao-lidos";
 
 // O logotipo faz parte do shell estático; a área do usuário lê a sessão
 // (cookies) e por isso é carregada por streaming dentro do Suspense.
@@ -37,14 +38,7 @@ async function MenuUsuario() {
           </Link>
           <Link href="/chats" className="flex items-center gap-1.5 text-zinc-700 hover:text-emerald-700">
             Conversas
-            {naoLidos > 0 && (
-              <span
-                className="min-w-5 rounded-full bg-emerald-700 px-1.5 text-center text-xs font-medium leading-5 text-white"
-                aria-label={`${naoLidos} ${naoLidos === 1 ? "conversa" : "conversas"} com mensagens não lidas`}
-              >
-                {naoLidos}
-              </span>
-            )}
+            <ContadorNaoLidos inicial={naoLidos} />
           </Link>
           <Link href="/perfil" className="text-zinc-700 hover:text-emerald-700">
             Olá, {usuario.nome.split(" ")[0]}

@@ -8,6 +8,7 @@ import { ehUuid, outroParticipante } from "@/lib/chat";
 import { MarcarLido } from "./marcar-lido";
 import { FormularioMensagem } from "./formulario-mensagem";
 import { MensagensAoVivo, type Mensagem } from "./mensagens-ao-vivo";
+import { AcoesDoador } from "./acoes-doador";
 
 export const metadata: Metadata = { title: "Conversa | DoaLocal" };
 
@@ -29,7 +30,7 @@ type ChatDetalhe = {
   status: string;
   doador_id: string;
   anuncio_id: string;
-  anuncios: { titulo: string } | null;
+  anuncios: { titulo: string; status: string } | null;
   doador: { nome: string } | null;
   recebedor: { nome: string } | null;
 };
@@ -50,7 +51,7 @@ async function Conversa({ params }: Pick<PageProps<"/chats/[id]">, "params">) {
     supabase
       .from("chats")
       .select(
-        "id, status, doador_id, anuncio_id, anuncios(titulo), doador:perfis!chats_doador_id_fkey(nome), recebedor:perfis!chats_recebedor_id_fkey(nome)",
+        "id, status, doador_id, anuncio_id, anuncios(titulo, status), doador:perfis!chats_doador_id_fkey(nome), recebedor:perfis!chats_recebedor_id_fkey(nome)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -77,7 +78,18 @@ async function Conversa({ params }: Pick<PageProps<"/chats/[id]">, "params">) {
           {souDoador ? `Conversa com ${nome}, interessado no seu item` : `Conversa com ${nome}, doador do item`}
         </p>
         {chat.status === "ENCERRADO" && (
-          <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Esta conversa foi encerrada.</p>
+          <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {chat.anuncios?.status === "DOADO"
+              ? "Este item já foi doado e a conversa foi arquivada."
+              : chat.anuncios?.status === "CANCELADO"
+                ? "O anúncio foi retirado e a conversa foi encerrada."
+                : "Esta conversa foi encerrada pelo doador."}
+          </p>
+        )}
+        {souDoador && chat.status === "ATIVO" && chat.anuncios?.status === "DISPONIVEL" && (
+          <div className="mt-3">
+            <AcoesDoador chatId={chat.id} anuncioId={chat.anuncio_id} nome={nome} />
+          </div>
         )}
       </div>
 

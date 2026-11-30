@@ -83,3 +83,26 @@ export async function enviarMensagem(
   refresh();
   return { enviadaEm: Date.now() };
 }
+
+// US06 / RF10 — o doador encerra a negociação com um interessado, sem
+// afetar os outros chats do anúncio. O RLS só deixa o doador alterar o
+// chat, e o gatilho impede reabrir um chat encerrado.
+export async function encerrarChat(chatId: string): Promise<{ erro?: string }> {
+  if (!ehUuid(chatId)) return { erro: "Conversa inválida." };
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const usuarioId = data?.claims?.sub;
+  if (!usuarioId) redirect(`/login?next=/chats/${chatId}`);
+
+  const { error, count } = await supabase
+    .from("chats")
+    .update({ status: "ENCERRADO" }, { count: "exact" })
+    .eq("id", chatId)
+    .eq("doador_id", usuarioId)
+    .eq("status", "ATIVO");
+  if (error || !count) return { erro: "Não foi possível encerrar a conversa." };
+
+  refresh();
+  return {};
+}
